@@ -1,0 +1,12 @@
+Speed: The Colossus EH was very slow due to some general cosmology calculations, we replaced it with a hard coded version "EH_fast"
+       The model is much faster when using only a single thread. Always use threadpool_limits(1). 
+
+    d020 = DESI_DATA.load_desi("LRG_GCcomb_z0.4-0.6_thetacut0.05", ("0", "2","4"), 0.2)
+
+    theta0 = np.array([FIDUCIAL[name] for name in PARAM_NAMES]) #Use Fiducial values
+
+    k = d020.k_theory["0"]
+    rng = np.random.default_rng(0)
+    %timeit P_lin_EH_fast(k, rng.uniform(0.25, 0.35), 0.7, rng.uniform(0.7, 0.9), d020.z_eff)
+    %timeit model(theta0, d020, "EH")
+    %timeit log_posterior(theta0, d020, PRIORS["base"], "EH")
