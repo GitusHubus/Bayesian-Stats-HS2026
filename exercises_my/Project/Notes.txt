@@ -10,3 +10,135 @@ Speed: The Colossus EH was very slow due to some general cosmology calculations,
     %timeit P_lin_EH_fast(k, rng.uniform(0.25, 0.35), 0.7, rng.uniform(0.7, 0.9), d020.z_eff)
     %timeit model(theta0, d020, "EH")
     %timeit log_posterior(theta0, d020, PRIORS["base"], "EH")
+
+
+# Project notes: priors in a DESI DR1 full-shape analysis
+
+## 1. Data
+
+- **Sample:** DESI DR1 LRG, 0.4 < z < 0.6 (NGC+SGC combined), z_eff = 0.510
+- **Observable:** power spectrum multipoles P_0, P_2, P_4 (window-convolved)
+- **Covariance:** from 1000 EZmocks, with the Hartlap factor (N−n−2)/(N−1) applied to C⁻¹
+- **Scale cut:** k_max = 0.15 h/Mpc, i.e. 26 bins per multipole, 78 data points
+
+**Physical meaning**
+
+- P(k) measures how strongly galaxy positions cluster on scale ~2π/k. k_max = 0.15 keeps scales larger than ~40 Mpc/h, where linear theory is adequate.
+- Galaxy distances come from redshifts, which include peculiar velocities. That makes clustering anisotropic (redshift-space distortions):
+  - **monopole (ℓ=0):** the direction-averaged clustering
+  - **quadrupole (ℓ=2):** the anisotropy, from coherent infall into overdense regions. It is sensitive to the growth rate f
+  - **hexadecapole (ℓ=4):** a small correction
+- z_eff = 0.51 corresponds to a lookback time of about 5 Gyr.
+
+## 2. Model
+
+P_g(k, μ) = (b + f μ²)² · P_lin(k) · exp(−(k μ σ_v)²), and N is added to the monopole
+
+- P_lin: Eisenstein & Hu 1998 (our own fast implementation, EH_fast.py), normalised to σ8
+- f = growth rate, computed from Ωm; n_s = 0.965 and ω_b = 0.02237 fixed
+- Multipoles from Gauss–Legendre integration over μ (20 points), then the window matrix
+- **Neglected:** Alcock–Paczyński distortions, nonlinear corrections (one-loop / EFT)
+
+## 3. Parameters
+
+| Parameter | Physical meaning | What in the data constrains it |
+|---|---|---|
+| Ωm | matter fraction of the energy density | shape of P(k) (turnover, BAO); also the growth rate f |
+| h | H₀ / 100 | together with Ωm through the shape scale Ωm·h |
+| σ8 | amplitude of matter fluctuations on 8 Mpc/h | overall amplitude |
+| b | linear galaxy bias: P_gal ≈ b² P_matter | overall amplitude (monopole) |
+| σ_v | velocity dispersion inside haloes (fingers of god) | suppression at high k along the line of sight |
+| N | shot noise from discrete galaxies | constant in the monopole |
+
+**Derived**
+
+- **S8 = σ8 √(Ωm/0.3):** the amplitude combination best measured by weak lensing; the quantity in the "S8 tension"
+- **b·σ8:** the amplitude of galaxy clustering, set directly by the monopole
+- **f·σ8:** the growth of structure, set by the quadrupole. f ≈ Ωm(z)^0.55 in GR, so fσ8 tests gravity
+
+## 4. Results so far
+
+### k_max scan (MAP, EH, ℓ = 0,2,4)
+
+| k_max | χ²/dof | p |
+|---|---|---|
+| 0.10 | 44.0/42 | 0.39 |
+| 0.12 | 53.2/54 | 0.50 |
+| 0.14 | 66.3/66 | 0.47 |
+| **0.15** | **73.8/72** | **0.42** |
+| 0.16 | 88.3/78 | 0.20 |
+| 0.18 | 110.4/90 | 0.07 |
+| 0.20 | 129.6/102 | 0.03 |
+
+The fit gets worse beyond 0.15. The incremental χ² from 0.15 to 0.20 has p = 0.003, so the linear model fails there. **Choice: k_max = 0.15.**
+
+### MAP: EH vs CLASS (k_max = 0.15)
+
+| | Ωm | h | σ8 | b | σ_v | N | S8 | bσ8 | fσ8 | χ² |
+|---|---|---|---|---|---|---|---|---|---|---|
+| EH | 0.264 | 0.710 | 0.857 | 1.58 | 2.82 | 1948 | 0.804 | 1.356 | 0.483 | 73.76 |
+| CLASS | 0.284 | 0.696 | 0.864 | 1.63 | 3.06 | 1543 | 0.840 | 1.411 | 0.494 | 73.60 |
+
+EH_COLOSSUS agrees with EH_fast to 4–5 digits.
+
+### Baseline MCMC (real data, uniform priors, EH, stretch move)
+
+- 32 walkers, ~8400 steps, acceptance 0.45
+- τ ≈ 75 (Ωm, h), 90 (N), ~150 (σ8, b, σ_v): ~1700 independent samples
+- τ increased from 130 to 155 when the chain was extended, so it is not fully stable yet
+- Approximate widths (to be replaced by percentiles): Ωm ≈ 0.264 ± 0.010, h ≈ 0.71 ± 0.013, σ8 ≈ 0.86 ± 0.05, b ≈ 1.6 ± 0.12, σ_v ≈ 2.8 ± 0.5, N ≈ 1950 ± 350
+
+**Physical interpretation**
+
+- **b–σ8 anticorrelation:** the monopole cannot tell whether galaxies are strongly biased in a smooth universe or weakly biased in a lumpy one. The quadrupole partly breaks this, because infall velocities depend on the matter clustering (fσ8), not on b. So the band has a finite length.
+- **σ_v correlated with σ8 (+) and b (−):** more damping at high k is compensated by a higher amplitude.
+- **N anticorrelated with Ωm:** a constant in the monopole mimics part of the shape change from Ωm.
+- **h–Ωm (−):** the data mainly constrain Ωm·h.
+- **Ωm low compared with Planck (0.315):** most likely the simplified model (no AP, linear theory, EH, fixed ω_b). Not a physical finding.
+- **S8 ≈ 0.80 (EH) / 0.84 (CLASS):** both consistent with Planck (0.832) given σ ≈ 0.05. No tension from these data alone.
+
+### EH vs CLASS bias relative to the posterior width
+
+| | shift | ≈ in σ |
+|---|---|---|
+| Ωm | −0.020 | ~2 |
+| h | +0.014 | ~1 |
+| σ8 | −0.007 | 0.15 |
+| b | −0.05 | 0.4 |
+| S8 | −0.036 | ~0.7 |
+
+The Ωm and h shifts are far above the 0.3σ target. Comparing priors with each other is still valid (the model error is the same in every run), but the absolute Ωm and h are model-limited.
+
+## 5. The prior study
+
+| Setup | Meaning |
+|---|---|
+| base | uniform on everything: the data alone |
+| S8_gauss / t3 / t1 | external (CMB-like) knowledge of the matter amplitude: S8 = 0.832 ± 0.013 |
+| b_gauss / t3 / t1 | knowledge about the galaxies (e.g. from simulations): b = 2.0 ± 0.2 |
+| *_offset | the external knowledge is wrong or in tension (S8 = 0.77 ± 0.02, b = 2.4 ± 0.2) |
+| *_narrow | a hard uniform cut of similar width |
+
+**Physical questions**
+
+- **S8 prior → b:** cosmological knowledge determines something about the galaxies, via the b–σ8 band.
+- **b prior → σ8, S8:** an assumption about the galaxies changes a cosmological result. This is the dangerous direction.
+- **Gaussian vs Student-t:** a heavy tail means "trust the prior, but not blindly". If the data clearly disagree, the posterior can follow the data instead of settling in between.
+- **Expectation for the b offset:** the data prefer b ≈ 1.6 ± 0.12, so a prior at 2.4 ± 0.2 is a ~3.5σ conflict and will be visible (not a "silent bias"). Revisit the b-prior settings after the baseline percentiles.
+
+## 6. Plan / open decisions
+
+1. DE-move test (5000 steps): compare τ with ~130 (stretch at 5000) → **which moves and how many steps**
+2. Baseline percentiles (Ωm, h, σ8, b, S8, bσ8, fσ8) and corr(b, σ8) → **the reference, and whether to adjust the b priors**
+3. CLASS importance reweighting (~2000 samples) → **EH as is / fixed CLASS/EH correction factor / caveat**
+4. Synthetic recovery test → **does the pipeline return the true values**
+5. Prior loop: 14 setups, chains in Results/Chains/chain_{real|synthetic}_{prior}.h5
+6. Analysis: overlaid corner plots, table of shifts and widths
+
+## 7. Technical notes
+
+- EH_fast: ~2 ms per call, agrees with colossus to < 0.1%. Colossus caching made earlier timings misleading.
+- `threadpool_limits(1)`: BLAS thread contention made `W @ theory` slow and erratic; with one thread, log_posterior takes ~5 ms.
+- MCMC: 5000 steps ≈ 15 min. Extend a chain with `run_mcmc(None, n)` on the same backend, **without** `reset`.
+- Don't import from a script that runs an MCMC (`from MCMC import ...` runs the whole file and resets the backend). Use `if __name__ == "__main__":` or save values to Results/.
+- Convergence criteria: chain length > 50τ, τ changing by < ~1–10% when the chain is extended, acceptance 0.2–0.5.

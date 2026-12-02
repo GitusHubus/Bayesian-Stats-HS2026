@@ -128,7 +128,6 @@ def log_likelihood(theta, d, lin_model = "EH"):         #Assume Gaussian likelih
     r = d.data - model(theta, d, lin_model)
     return -0.5 * (r @ d.Cinv @ r)
 
-# Prior
 # Log Priors
 def log_prior(theta, prior):
     p = dict(zip(PARAM_NAMES, theta))     
@@ -156,7 +155,6 @@ def log_prior(theta, prior):
     return lp
 
 # Log Posterior
-
 def log_posterior(theta, d, prior, lin_model = "EH"):
     lp = log_prior(theta, prior)
     if not np.isfinite(lp):                  # outside the prior: impossible θ
