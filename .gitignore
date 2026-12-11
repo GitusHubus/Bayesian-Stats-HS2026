@@ -63,4 +63,5 @@ course_cache/
 /LECTURES/lecturer_notes/
 /output/pdf/week6_lecturer_notes.pdf
 /output/pdf/week6_delivery_rehearsal.pdf
-tests/
+tests/exercises_my/Project/Results/Chains/
+**/Results/Chains/

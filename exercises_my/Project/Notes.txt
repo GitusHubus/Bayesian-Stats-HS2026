@@ -11,6 +11,44 @@ Speed: The Colossus EH was very slow due to some general cosmology calculations,
     %timeit model(theta0, d020, "EH")
     %timeit log_posterior(theta0, d020, PRIORS["base"], "EH")
 
+### Comments on 03_chain_checking
+
+## Convergence check (baseline, real data, uniform priors)
+
+**Runs:** 32 walkers each
+- stretch move, start at MAP, 8372 steps
+- DE (80% DE + 20% DE-snooker), start at MAP, 8000 steps
+- DE, start uniform over the prior ("wide"), 8000 steps
+
+**Results**
+- tau (DE): ~37 (Om, h), ~50 (N), >~100 (sigma8, b, sigma_v); n_eff ~ 2500.
+  DE needs ~1.6–2x fewer steps than stretch -> DE chosen.
+- tau vs chain length: plateau for Om, h, N; sigma8, b, sigma_v still rising
+  slowly -> true tau somewhat larger (chain still > 80 tau).
+- Half-chain comparison: median shifts <= 0.04 sigma, widths within ~5%.
+- Three runs agree: medians <= 0.06 sigma, R-hat between runs 0.9998–1.0007.
+- Split-R-hat: DE 1.006–1.017 (stretch up to 1.029), consistent with long tau.
+- Wide start: 2/32 walkers stuck at the far end of the b–sigma8 ridge near
+  sigma_v = 0 (log-prob 6 and 32 below bulk, acceptance <= 0.04) -> excluded.
+  Not a second mode: their log-prob rises steadily towards the bulk.
+
+**Physics of the slow direction**
+Three-way degeneracy sigma8–b–sigma_v: less damping <-> weaker infall (lower
+sigma8) <-> stronger bias (higher b). Ends at the boundary sigma_v = 0
+(sigma_v enters only as sigma_v^2). The sigma_v tail towards 0 is real (same in
+all runs) and shifts the medians of sigma8, b, sigma_v by ~0.2 sigma from the
+MAP (projection effect).
+
+**Baseline (DE, median ± 68% CI)**
+Om 0.2635 ± 0.0104 | h 0.7107 ± 0.0144 | sigma8 0.843 ± 0.061 |
+b 1.611 ± 0.140 | sigma_v 2.69 ± 0.56 | N 1923 ± 375
+
+**Decisions**
+- Production: DE from MAP, 8000 steps (10000 for wrong-prior runs).
+- After each run: tau curve, half-chain check, per-walker check.
+- If walkers get stuck: mix in stretch moves or allow sigma_v < 0.
+
+========================================================================
 
 # Project notes: priors in a DESI DR1 full-shape analysis
 
@@ -55,6 +93,9 @@ P_g(k, μ) = (b + f μ²)² · P_lin(k) · exp(−(k μ σ_v)²), and N is added
 - **S8 = σ8 √(Ωm/0.3):** the amplitude combination best measured by weak lensing; the quantity in the "S8 tension"
 - **b·σ8:** the amplitude of galaxy clustering, set directly by the monopole
 - **f·σ8:** the growth of structure, set by the quadrupole. f ≈ Ωm(z)^0.55 in GR, so fσ8 tests gravity
+
+**Disagreement between two quantities**
+T = |μ₁ − μ₂| / √(σ₁² + σ₂²)
 
 ## 4. Results so far
 
@@ -114,17 +155,18 @@ The Ωm and h shifts are far above the 0.3σ target. Comparing priors with each 
 | Setup | Meaning |
 |---|---|
 | base | uniform on everything: the data alone |
-| S8_gauss / t3 / t1 | external (CMB-like) knowledge of the matter amplitude: S8 = 0.832 ± 0.013 |
-| b_gauss / t3 / t1 | knowledge about the galaxies (e.g. from simulations): b = 2.0 ± 0.2 |
-| *_offset | the external knowledge is wrong or in tension (S8 = 0.77 ± 0.02, b = 2.4 ± 0.2) |
-| *_narrow | a hard uniform cut of similar width |
+| sigma8_gauss / t1 | external (CMB-like) knowledge of the matter amplitude: S8 = 0.832 ± 0.013 |
+| b_gauss / t1 | knowledge about the galaxies (e.g. from simulations): b = 2.0 ± 0.2 |
+| *_offset | the external knowledge is wrong or in tension 
 
 **Physical questions**
 
-- **S8 prior → b:** cosmological knowledge determines something about the galaxies, via the b–σ8 band.
-- **b prior → σ8, S8:** an assumption about the galaxies changes a cosmological result. This is the dangerous direction.
-- **Gaussian vs Student-t:** a heavy tail means "trust the prior, but not blindly". If the data clearly disagree, the posterior can follow the data instead of settling in between.
-- **Expectation for the b offset:** the data prefer b ≈ 1.6 ± 0.12, so a prior at 2.4 ± 0.2 is a ~3.5σ conflict and will be visible (not a "silent bias"). Revisit the b-prior settings after the baseline percentiles.
+- σ8 prior → b: cosmological knowledge (CMB) determines something about the galaxies, via the b–σ8 band.
+- b prior → σ8: an assumption about the galaxies changes a cosmological result. This is the dangerous direction.
+- Through the degeneracy, both are nearly equivalent: a prior of X% on b acts like an X% measurement of σ8. That's why priors are matched by relative width.
+- Gaussian vs Cauchy (t1): the heavy tail means "trust the prior, but not blindly". When the data clearly disagree, the posterior can follow the data      instead of settling in between.
+-Correct vs wrong priors: chosen by the tension measure T (T ≈ 0 for "correct", T ≈ 3 for "wrong"), centred on the truth in the synthetic grid. This replaces the old b-offset expectation: the current settings (b = 2.0 and 2.4, S8 offset 0.77) would have made the "agreeing" b case already a conflict and the S8 offset no conflict at all.
+-Silent or visible? For each wrong prior, the question is whether the data notice it: Δχ² at the best fit, and whether Gaussian and Cauchy give clearly different posteriors. Along the band, the data can only push back through the quadrupole (fσ8), so the conflict may be weaker than T suggests. That's what the runs will show.
 
 ## 6. Plan / open decisions
 

@@ -30,28 +30,37 @@ PRIOR_BASE = {
     "N":       ("uniform", -5000, 5000),
 }
 
-PRIORS = {                                                              # Different sets of priors
+# --- Prior settings ( from DE baseline percentiles (chain_real_base_DE.h5), see chain_checking) ---
+MU_SIGMA8, SD_SIGMA8 = 0.843, 0.021       # centred on the data; 2.5% width
+MU_B,      SD_B      = 1.611, 0.040       # centred on the data; width ~2.5%
+
+# "wrong" priors: T = 3, i.e. shifted by 3*sqrt(SD_prior^2 + SD_data^2)       T = (offset - true)/sqrt(sigma_offset^2 + sigma_true^2)
+MU_SIGMA8_OFF = 0.650                    # 0.843 - 3*sqrt(0.021^2 + 0.061^2)
+MU_B_OFF      = 2.048                    # 1.611 + 3*sqrt(0.040^2 + 0.140^2)
+
+# "Wrong" prior (T=3) for a non degenerate quantity as comparison
     
-    "base":     PRIOR_BASE,                                             # Everything uniform
+MU_OM, SD_OM = 0.2635, 0.0066            # baseline median; 2.5% width
+MU_OM_OFF    = 0.3005                    # 0.2635 + 3*sqrt(0.0066^2 + 0.0104^2)
+
+PRIORS = {
+    "base": PRIOR_BASE,                                                                 # Baseline
     
-    "S8_gauss": {**PRIOR_BASE, "S8": ("gaussian",  0.832, 0.013)},      # Group 1 — external cosmology prior (S8), centred on Planck:
-    "S8_t3":    {**PRIOR_BASE, "S8": ("student_t", 0.832, 0.013, 3)},   # when prior and data agree, does the prior's shape matter?
-    "S8_t1":    {**PRIOR_BASE, "S8": ("student_t", 0.832, 0.013, 1)},
-            
-    "b_gauss": {**PRIOR_BASE, "b":  ("gaussian", 2.0, 0.2)},            # Group 2 — nuisance prior (b): how does a prior on b propagate
-    "b_t3":    {**PRIOR_BASE, "b": ("student_t", 2.0, 0.2, 3)},         # through the b–σ8 degeneracy into σ8 and S8?
-    "b_t1":    {**PRIOR_BASE, "b": ("student_t", 2.0, 0.2, 1)},
+    "sigma8_gauss":        {**PRIOR_BASE, "sigma8": ("gaussian",  MU_SIGMA8, SD_SIGMA8)},       # Prior dependence of sigma_8, how does it affect the position along
+    "sigma8_t1":           {**PRIOR_BASE, "sigma8": ("student_t", MU_SIGMA8, SD_SIGMA8, 1)},    # the degeneracy?
+    
+    "sigma8_gauss_offset": {**PRIOR_BASE, "sigma8": ("gaussian",  MU_SIGMA8_OFF, SD_SIGMA8)},   # How does a "wrong" prior affect the posterior?
+    "sigma8_t1_offset":    {**PRIOR_BASE, "sigma8": ("student_t", MU_SIGMA8_OFF, SD_SIGMA8, 1)},
 
-    "S8_gauss_offset": {**PRIOR_BASE, "S8":  ("gaussian", 0.77, 0.02)}, # Group 3 — S8 prior offset from the data (conflict):
-    "S8_t3_offset": {**PRIOR_BASE, "S8": ("student_t", 0.77, 0.02, 3)}, # does a Gaussian force a compromise, while heavy tails let the data win?
-    "S8_t1_offset": {**PRIOR_BASE, "S8": ("student_t", 0.77, 0.02, 1)},
+    "b_gauss":        {**PRIOR_BASE, "b": ("gaussian",  MU_B, SD_B)},            
+    "b_t1":           {**PRIOR_BASE, "b": ("student_t", MU_B, SD_B, 1)},
+    
+    "b_gauss_offset": {**PRIOR_BASE, "b": ("gaussian",  MU_B_OFF, SD_B)},
+    "b_t1_offset":    {**PRIOR_BASE, "b": ("student_t", MU_B_OFF, SD_B, 1)},
+    
+    "Om_gauss_offset": {**PRIOR_BASE, "Om": ("gaussian",  MU_OM_OFF, SD_OM)}, # What happens with non degenerate quantities
+    "Om_t1_offset":    {**PRIOR_BASE, "Om": ("student_t", MU_OM_OFF, SD_OM, 1)},
 
-    "b_gauss_offset": {**PRIOR_BASE, "b": ("gaussian",  2.4, 0.2)},     # Group 4 — b prior offset (no data conflict detectable along the degeneracy):
-    "b_t3_offset":    {**PRIOR_BASE, "b": ("student_t", 2.4, 0.2, 3)},  # does a wrong nuisance assumption silently bias S8, whatever the tails?
-    "b_t1_offset":    {**PRIOR_BASE, "b": ("student_t", 2.4, 0.2, 1)},
-
-    "S8_narrow": {**PRIOR_BASE, "S8":  ("uniform", 0.810, 0.855)},      # Group 5 — hard-edged (uniform) priors with matched width:
-    "b_narrow": {**PRIOR_BASE, "b":  ("uniform", 1.65, 2.35)},          # how do hard walls compare with smooth shapes?
 }
 
 # Models for linear matter power spectrum
@@ -134,6 +143,9 @@ def log_prior(theta, prior):
     for name, (lo, hi) in PHYSICAL.items():               # Fix unphysical parameter values
         if not (lo < p[name] < hi):                  
             return -np.inf
+    if p["Om"] * p["h"]**2 <= FIXED["omega_b"]:           # need a positive cold-dark-matter density
+        return -np.inf
+
                                                         
     p["S8"] = p["sigma8"] * np.sqrt(p["Om"] / 0.3)        # S8 is derived from other quantities
 
@@ -155,8 +167,11 @@ def log_prior(theta, prior):
     return lp
 
 # Log Posterior
-def log_posterior(theta, d, prior, lin_model = "EH"):
+def log_posterior(theta, d, prior, lin_model="EH"):
     lp = log_prior(theta, prior)
-    if not np.isfinite(lp):                  # outside the prior: impossible θ
-        return -np.inf                       # skip the (expensive, possibly failing) model
-    return lp + log_likelihood(theta, d, lin_model)
+    if not np.isfinite(lp):
+        return -np.inf
+    ll = log_likelihood(theta, d, lin_model)
+    if not np.isfinite(ll):                             # model failed: treat as impossible
+        return -np.inf
+    return lp + ll

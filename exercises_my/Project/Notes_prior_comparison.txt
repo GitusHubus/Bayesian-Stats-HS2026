@@ -1,0 +1,208 @@
+# Prior comparison: results
+
+## Setup
+
+- Data: DESI DR1 LRG, 0.4 < z < 0.6 (z_eff = 0.51), P_0, P_2, P_4, k_max = 0.15 h/Mpc (78 points)
+- Model: linear Kaiser + Gaussian damping (sigma_v) + shot noise N, P_lin from Eisenstein-Hu (EH_fast)
+- Sampler: emcee, DE moves (80% DE + 20% DE-snooker), 32 walkers, start in a small cloud around the MAP
+- Steps: 10,000 per prior run (baseline 8,000); burn-in 3 tau_max; posterior = median ± half 68% interval
+- sigma8 is today's value (z = 0); b is the bias of the LRGs at z = 0.51
+
+### Prior setups (2.5% relative width, "offset" = T = 3 away from the data)
+
+| setup | prior |
+|---|---|
+| base | uniform on all parameters |
+| sigma8_gauss / _t1 | sigma8 ~ Gaussian / Cauchy (t, nu = 1), centre 0.843, scale 0.021 |
+| sigma8_gauss_offset / _t1_offset | same, centre 0.650 |
+| b_gauss / _t1 | b ~ Gaussian / Cauchy, centre 1.611, scale 0.040 |
+| b_gauss_offset / _t1_offset | same, centre 2.048 |
+
+T = |mu_prior - mu_data| / sqrt(sd_prior^2 + sd_data^2). Offsets point towards the "smooth universe" end
+(low sigma8, high b). Centred priors are centred on the data's own result: a controlled experiment, not a
+measurement of the true values.
+
+## Convergence
+
+| run | tau_max | N/tau | acceptance | split-R-hat max |
+|---|---|---|---|---|
+| base | 102 | 79 | 0.16 | 1.016 |
+| sigma8_gauss | 29 | 346 | 0.22 | 1.003 |
+| sigma8_t1 | 54 | 186 | 0.20 | 1.007 |
+| sigma8_gauss_offset | 33 | 300 | 0.20 | 1.004 |
+| sigma8_t1_offset | 139 | 72 | 0.12 | 1.018 |
+| b_gauss | 32 | 311 | 0.22 | 1.004 |
+| b_t1 | 57 | 177 | 0.20 | 1.007 |
+| b_gauss_offset | 32 | 312 | 0.21 | 1.004 |
+| b_t1_offset | 146 | 68 | 0.12 | 1.019 |
+
+All runs: N/tau > 50, no stuck walkers. Gaussian priors cut the degeneracy ridge -> compact posterior ->
+tau ~ 30. Offset Cauchy priors stretch the posterior along the ridge -> tau ~ 140, acceptance 0.12.
+
+## Results: sigma8, b, sigma_v
+
+Shift = (median - baseline median) / baseline width. Width x = posterior width / baseline width.
+chi2_min = best data-only chi2 in the chain (72 dof), from all samples via the stored log posterior:
+chi2 = -2 * (log posterior - log prior). Delta chi2 = chi2_min - 73.76 (baseline MAP).
+
+| run | sigma8 | shift | width x | b | shift | width x | sigma_v | chi2_min | Delta chi2 |
+|---|---|---|---|---|---|---|---|---|---|
+| base | 0.845 ± 0.060 | 0 | 1.00 | 1.608 ± 0.141 | 0 | 1.00 | 2.70 ± 0.57 | 73.8 | +0.0 |
+| sigma8_gauss | 0.843 ± 0.020 | 0.0 | 0.33 | 1.612 ± 0.062 | 0.0 | 0.44 | 2.70 ± 0.34 | 73.8 | +0.1 |
+| sigma8_t1 | 0.843 ± 0.024 | 0.0 | 0.39 | 1.612 ± 0.071 | 0.0 | 0.51 | 2.70 ± 0.37 | 73.8 | +0.1 |
+| sigma8_gauss_offset | 0.676 ± 0.018 | -2.8 | 0.31 | 2.086 ± 0.088 | +3.4 | 0.63 | 0.88 ± 0.61 | 78.3 | +4.6 |
+| sigma8_t1_offset | 0.788 ± 0.074 | -0.9 | 1.23 | 1.742 ± 0.196 | +1.0 | 1.39 | 2.23 ± 0.84 | 74.0 | +0.2 |
+| b_gauss | 0.845 ± 0.024 | 0.0 | 0.41 | 1.609 ± 0.038 | 0.0 | 0.27 | 2.71 ± 0.41 | 73.9 | +0.1 |
+| b_t1 | 0.845 ± 0.029 | 0.0 | 0.48 | 1.609 ± 0.048 | 0.0 | 0.34 | 2.72 ± 0.43 | 73.9 | +0.1 |
+| b_gauss_offset | 0.702 ± 0.018 | -2.4 | 0.31 | 2.026 ± 0.039 | +3.0 | 0.28 | 1.40 ± 0.69 | 78.7 | +4.9 |
+| b_t1_offset | 0.752 ± 0.071 | -1.5 | 1.18 | 1.860 ± 0.206 | +1.8 | 1.47 | 2.02 ± 0.83 | 73.9 | +0.2 |
+
+Goodness of fit of the Gaussian offset runs: chi2 = 78.3 / 72 (p = 0.29) and 78.7 / 72 (p = 0.28).
+Baseline: 73.8 / 72 (p = 0.42). A standard goodness-of-fit test would not flag the wrong priors.
+
+Check: sigma8_gauss width agrees with combining two Gaussians, 1/sqrt(1/0.021^2 + 1/0.060^2) = 0.0198;
+sigma8_gauss_offset median agrees with the weighted mean of 0.843 ± 0.060 and 0.650 ± 0.021 = 0.671.
+
+## Results: derived combinations
+
+b*sigma8 with sigma8 at z = 0 (at z = 0.51 multiply by D(z) = 0.78: 1.358 -> 1.06).
+f*sigma8 at z = 0.51: f(z) * sigma8 * D(z)/D(0), f = Omega_m(z)^0.55 (as in the model).
+Thinned by 50 for f*sigma8.
+
+| run | b*sigma8 | shift | f*sigma8(z) | shift | width x |
+|---|---|---|---|---|---|
+| base | 1.358 ± 0.039 | 0 | 0.475 ± 0.034 | 0 | 1.00 |
+| sigma8_gauss | 1.359 ± 0.037 | 0.0 | 0.475 ± 0.012 | 0.0 | 0.35 |
+| sigma8_t1 | 1.359 ± 0.038 | 0.0 | 0.475 ± 0.014 | 0.0 | 0.41 |
+| sigma8_gauss_offset | 1.409 ± 0.036 | +1.3 | 0.381 ± 0.010 | -2.8 | 0.29 |
+| sigma8_t1_offset | 1.373 ± 0.042 | +0.4 | 0.446 ± 0.043 | -0.9 | 1.26 |
+| b_gauss | 1.359 ± 0.031 | 0.0 | 0.476 ± 0.016 | 0.0 | 0.47 |
+| b_t1 | 1.359 ± 0.033 | 0.0 | 0.476 ± 0.019 | 0.0 | 0.56 |
+| b_gauss_offset | 1.422 ± 0.031 | +1.6 | 0.397 ± 0.013 | -2.3 | 0.38 |
+| b_t1_offset | 1.396 ± 0.044 | +1.0 | 0.426 ± 0.040 | -1.4 | 1.18 |
+
+The data measure two amplitude combinations: b*sigma8 (monopole, ~3%) and f*sigma8 (quadrupole, ~7%).
+Since f and D are fixed by the well-measured Omega_m, f*sigma8 is proportional to sigma8.
+
+## Posterior predictive: baseline vs Gaussian offset
+
+100 random posterior samples per run -> model(theta, d) (windowed, same bins as the data);
+bands = 16-84% of the predictions, plotted as k*P_ell(k). Runs: base, sigma8_gauss_offset, b_gauss_offset.
+Figures: Results/posterior_predictive_offset.png, Results/residuals_P2.png.
+
+- **Monopole:** all three bands identical. The priors move along b*sigma8 ~ const, which the monopole cannot see.
+- **Quadrupole:** the offset models predict less P_2 at k ~ 0.03-0.09 (weaker infall, f*sigma8 down 2-3 sigma)
+  and lie below the data there. At k >~ 0.10 they match again: the reduced damping (sigma_v ~ 0.9-1.4
+  instead of 2.7) adds back high-k quadrupole power, i.e. the nuisance parameter absorbs part of the tension.
+- **Hexadecapole:** no difference between runs; all models somewhat below the data at high k
+  (same for the baseline -> linear-model limitation, within the errors).
+
+**Residuals of P_2**, (data - median model) / sigma per bin:
+- baseline: scatter around 0 (about -2 to +1.3); the low values at the smallest k appear in both runs
+  (a feature of the data, not of the prior),
+- sigma8_gauss_offset: the same pattern shifted up by ~ +1 sigma over k ~ 0.035-0.13 (data above model,
+  peak +2.8 at k ~ 0.07); the two curves meet again at k >~ 0.13 (sigma_v compensation).
+- The blue curve follows the wiggles of the grey one: the wiggles are the data's scatter, the difference
+  is a smooth shift caused by the prior.
+- Neighbouring k bins are correlated, so ~20 points at ~ +1 sigma do not count as 20 independent deviations;
+  this is why the shift costs only Delta chi2 ~ 5.
+
+> The quadrupole residuals reveal the wrong prior as a coherent shift of about +1 sigma over most of the
+> k range (data above model), which the global chi2 (Delta chi2 = 4.6, p = 0.29) does not flag. At the
+> highest k, a reduced damping sigma_v partly compensates.
+
+So the bias is silent for the global goodness-of-fit test, but visible in the quadrupole when compared
+with the prior-free baseline.
+
+## Prior x data in 1D (offset priors)
+
+Figure: Results/prior_times_likelihood.png (2x2: sigma8 / b x Gaussian / Cauchy offset prior).
+Curves: baseline marginal (KDE, = what the data say), prior, prior x baseline marginal (normalised),
+and the MCMC posterior of the offset run.
+
+- **This is exact, not an approximation:** the prior acts on one parameter and the baseline priors are
+  uniform, so p(sigma8 | d) ∝ prior(sigma8) x (baseline marginal of sigma8). The baseline marginal already
+  contains the re-adjustment of all other parameters (likelihood integrated over them).
+- **Gaussian (sigma8 and b):** the product sits next to the prior -> the prior dominates.
+- **Cauchy, sigma8:** the product looks like the data's curve, shifted and skewed towards low sigma8;
+  only a small shoulder near the prior's 0.65 -> the data win.
+- **Cauchy, b:** a genuine split: a spike at the prior's 2.03 plus a broad plateau back to the data.
+- **Why the asymmetry:** the shape of the data's marginals. The baseline b marginal has a long right tail
+  (~10% of its peak height near b = 2.0, from the curved band and the sigma_v tail), so the data only weakly
+  exclude the b prior's region. The sigma8 marginal is nearly symmetric and falls below 1% of its peak at
+  0.65, so the data almost veto the sigma8 prior's region.
+- MCMC and product agree very well (especially for b). The small mismatch for the Gaussian sigma8 case comes
+  from the baseline's far left tail (sigma8 ~ 0.65-0.70), where the baseline has very few samples, so the
+  KDE is poorly determined there.
+
+**Importance reweighting:** in principle every prior run could be obtained from the baseline chain by
+weighting each sample with the new prior, w_i = prior_new(theta_i), effective sample size 1 / sum(w_i^2)
+(normalised weights). Works for the centred priors (weights large in the well-sampled middle); fails for
+the offset priors (weights large only in the baseline's sparsely sampled tail). This is why separate chains
+were needed for the offset priors.
+
+(An "induced prior" plot - the b prior mapped to sigma8 via b*sigma8 = const - was left out: it assumes
+b*sigma8 fixed at 1.358, but in b_gauss_offset it rises to 1.422, so it predicts sigma8 ~ 0.675 instead of
+the MCMC's 0.70. Qualitatively right, quantitatively misleading.)
+
+## Multipoles (baseline prior)
+
+| data | tau_max | N/tau | acceptance | split-R-hat max | result |
+|---|---|---|---|---|---|
+| l = 0 | 511 | 20 | 0.03 | 1.134 | thin b-sigma8 band through the whole prior range; sigma_v unconstrained; sigma_v-N degeneracy |
+| l = 0, 2 | 92 | 109 | 0.15 | 1.013 | band cut to finite length |
+| l = 0, 2, 4 | 102 | 79 | 0.16 | 1.016 | nearly the same as l = 0, 2 |
+
+l = 0 not fully converged (extended with 30% stretch moves; marginals along the ridge still noisy).
+Band position and width are robust; the distribution along it reflects the prior range.
+
+## Main findings
+
+**Degeneracy**
+1. The monopole alone fixes only b*sigma8; sigma8 and b separately are limited by the prior range.
+2. The quadrupole breaks the degeneracy by measuring the infall (f*sigma8); the hexadecapole adds little at k <= 0.15.
+3. Correlations: sigma8-b negative (product fixed), sigma8-sigma_v positive (infall adds line-of-sight power,
+   damping removes it), b-sigma_v negative (only through sigma8). Fixing sigma8 removes the b-sigma_v correlation.
+4. Posterior correlations describe what the data can trade off, not physical relations
+   (across galaxy populations, b and sigma_v are expected to be positively related).
+
+**Priors**
+5. Agreeing priors cost nothing (Delta chi2 ~ 0) and tighten sigma8 and b by ~3x (each run tightest in its own
+   prior parameter; the other follows through the degeneracy).
+6. A prior on sigma8 and a prior on b of the same relative width have nearly the same effect: through the
+   degeneracy, an assumption about galaxies acts like a measurement of cosmology.
+7. When prior and data agree, the prior shape (Gaussian vs Cauchy) barely matters.
+8. Priors move the posterior along b*sigma8 ~ const: b*sigma8 shifts only ~1.3-1.6 sigma, while sigma8, b
+   and f*sigma8 shift by ~2.3-3.4 sigma in the Gaussian offset runs.
+9. A wrong Gaussian prior gives a confident wrong result: sigma8 = 0.676 ± 0.018 instead of 0.845 ± 0.060
+   (-2.8 sigma, 3x smaller error), at a cost of only Delta chi2 = 4.6 (p = 0.29: invisible to a
+   goodness-of-fit test). The biased quantity includes f*sigma8, the growth / gravity test.
+10. A wrong Cauchy prior lets the data pull the posterior back (shifts 0.9-1.5 sigma, Delta chi2 ~ 0.2)
+    and inflates the uncertainty (width x 1.2-1.5): the conflict becomes visible as larger errors.
+11. The Cauchy recovers more for the sigma8 offset (-0.9 sigma) than for the b offset (-1.5 sigma, with a
+    split posterior), although the data penalise both Gaussian offsets about equally (Delta chi2 4.6 vs 4.9).
+    Explanation (prior x data in 1D): the data's b marginal has a long right tail reaching the b prior's
+    region, while the sigma8 marginal is nearly symmetric and almost vetoes the sigma8 prior's region.
+    The asymmetry comes from the shape of the data's marginals, i.e. from the right skew of b.
+    (An earlier estimate from thinned samples, 6.4 vs 5.0, had suggested the data object more to the sigma8
+    offset; with all samples this difference disappears.)
+12. The nuisance parameter absorbs the tension: sigma_v is pushed down by the offset priors, onto its
+    physical limit sigma_v = 0 for the sigma8 offset.
+
+**Sampling**
+13. Degeneracies slow down sampling (long, curved ridge -> long tau); priors that cut the ridge speed it up 3x.
+
+## Caveats
+
+- Real data: no true values known; shifts are relative to the data-only baseline. Model simplified
+  (linear theory, EH, no AP), so absolute values (especially Om, h) are model-limited.
+- Offsets only in one direction (low sigma8 / high b); the opposite direction would push sigma_v up,
+  away from the wall, and may behave differently.
+- Minima (best fit, Delta chi2) must be taken over all samples: thinning biases them high
+  (sigma8 Gaussian offset: Delta chi2 6.4 from every 200th sample vs 4.6 from all). Percentiles are
+  insensitive to thinning. Delta chi2 above is from all samples; still the best sample in the chain,
+  not a true optimisation (a minimiser started from it could lower it slightly).
+
+## Open / possible extensions
+
+- Synthetic grid (bias relative to a known truth), opposite-direction offsets, n_s (with Fisher comparison)
